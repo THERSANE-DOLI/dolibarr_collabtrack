@@ -126,7 +126,7 @@ class ActionsCollabtrack extends CommonHookActions
 			'elementid' => $elementid,
 			'elementtype' => $elementtype,
 			'edit' => (int)$edit,
-			'pingWait' => getDolGlobalInt('COLLABTRACK_PING_WAIT', 30)
+			'pingWait' => getDolGlobalInt('COLLABTRACK_PING_WAIT', 10)
 		];
 
 		$jsLangs = [
