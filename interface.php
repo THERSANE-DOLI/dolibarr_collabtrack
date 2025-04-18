@@ -150,7 +150,7 @@ function __pingUserOnDocument($jsonResponse){
 
 				$userReadingItem = new stdClass();
 				$userReadingItem->userName = $userIn->getFullName($langs);
-				$userReadingItem->userImg = CollabTrackPresence::getUserImg($user, 'collab-track-user-img');
+				$userReadingItem->userImg = CollabTrackPresence::getUserImg($userIn, 'collab-track-user-img');
 				$userReadingItem->edit = (int)$presence->action_edit;
 				$userReadingItem->userId = $userIn->id;
 
