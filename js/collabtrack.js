@@ -69,7 +69,7 @@ collabTrack = {};
 		setTimeout(()=>{
 			o.ping();
 			console.log('ping colla track');
-		}, o.config.pingWait);
+		}, o.config.pingWait * 1000);
 
 		// window.addEventListener("beforeunload", function () {
 		// 	o.unloadCall();
