@@ -65,10 +65,10 @@ collabTrack = {};
 
 		o.executeHook('collabTrackInit');
 
-		//Schedule it be executed after x * 1000 milliseconds
-		setTimeout(()=>{
+
+		o.ping();
+		setInterval(()=>{
 			o.ping();
-			console.log('ping colla track');
 		}, parseInt(o.config.pingWait) * 1000);
 
 		// window.addEventListener("beforeunload", function () {
