@@ -137,6 +137,7 @@ function __pingUserOnDocument($jsonResponse){
 		$sql.= ' AND element_id = ' . (int)$data['elementid'];
 		$sql.= ' AND element_type = "'.$db->escape($data['elementtype']).'" ';
 		$sql.= ' AND date_last_view > "'.$db->idate(time() - getDolGlobalInt('COLLABTRACK_PING_OFFSET', 60)).'" ';
+		$sql.= ' GROUP BY entity,fk_user,element_id,element_type ';
 		$sql.= ' ORDER BY MAX(action_edit) DESC, rowid DESC ';
 		$sql.= ' LIMIT 50 ';
 
