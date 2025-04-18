@@ -124,6 +124,8 @@ collabTrack = {};
 	o.displayUsers = function(dataResults){
 		let domId = 'collab-user-connected';
 		let $displayContainer = $('#'+domId);
+		$displayContainer.empty();
+
 		if($displayContainer.length === 0){
 			$displayContainer = $('<div />').appendTo('body');
 			$displayContainer.attr('id', domId);
