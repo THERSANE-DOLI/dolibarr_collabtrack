@@ -67,7 +67,7 @@ collabTrack = {};
 
 
 		o.ping();
-		setInterval(()=>{
+		o.pingInterval = setInterval(()=>{
 			o.ping();
 		}, parseInt(o.config.pingWait) * 1000);
 
@@ -99,7 +99,7 @@ collabTrack = {};
 	o.ping = function (){
 
 		// Avoid multiple call
-		if(o.calling || !document.hasFocus()) {
+		if(o.calling ) { //|| !document.hasFocus()
 			return;
 		}
 
@@ -110,7 +110,7 @@ collabTrack = {};
 			edit:  o.config.edit,
 		}, (response)=>{
 			o.calling = false;
-			if(response.result > 0){
+			if (response.result > 0) {
 				if(typeof response.data != undefined && response.data != null
 					&& typeof response.data.users != undefined && response.data.users != null){
 					o.displayUsers(response.data.users);
