@@ -1,6 +1,6 @@
 
 CREATE TABLE llx_collabtrack_presence (
-    rowid int(11) NOT NULL,
+    rowid int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY,
     tms timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
     entity int(11) NOT NULL DEFAULT 1,
     fk_user int(11) NOT NULL,
