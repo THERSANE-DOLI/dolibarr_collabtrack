@@ -16,11 +16,6 @@ CollabtrackSetup = Collabtrack setup
 Settings = Settings
 CollabtrackSetupPage = Collabtrack setup page
 NewSection=New section
-COLLABTRACK_MYPARAM1 = My param 1
-COLLABTRACK_MYPARAM1Tooltip = My param 1 tooltip
-COLLABTRACK_MYPARAM2=My param 2
-COLLABTRACK_MYPARAM2Tooltip=My param 2 tooltip
-
 
 #
 # About page
@@ -33,10 +28,5 @@ CollabtrackAboutPage = Collabtrack about page
 # Sample page
 #
 CollabtrackArea = Home Collabtrack
-MyPageName = My page name
 
-#
-# Sample widget
-#
-MyWidget = My widget
-MyWidgetDescription = My widget description
+
