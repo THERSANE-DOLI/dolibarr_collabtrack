@@ -80,15 +80,16 @@ class ActionsCollabtrack extends CommonHookActions
 	 */
 	public function formObjectOptions($parameters, &$object, &$action, $hookmanager)
 	{
-		global  $user;
+		global $user, $db;
 
 		if(!empty($user) && $this->isContext($parameters, 'globalcard') && !empty($object) && is_object($object) && !empty($object->element) && !empty($object->id)) {
 			require_once __DIR__ . '/collabTrackPresence.class.php';
-			$collabTrackPresence = new CollabTrackPresence($this->db);
+			$collabTrackPresence = new CollabTrackPresence($db);
 			$res = $collabTrackPresence->addElementInUserHistory($user->id, $object->id, $collabTrackPresence->getObjectElementType($object), $this->isEditAction($action));
 			if($res < 0) {
 				$this->error = 'CollabTrackError';
 				$this->errors = $collabTrackPresence->errors;
+				return 0;
 			}
 
 			print $this->generateJsCall($user->id, $object->id, $collabTrackPresence->getObjectElementType($object), $this->isEditAction($action));
