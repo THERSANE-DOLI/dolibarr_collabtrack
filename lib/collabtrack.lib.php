@@ -39,9 +39,14 @@ function collabtrackAdminPrepareHead()
 	$h = 0;
 	$head = array();
 
-	$head[$h][0] = dol_buildpath("/collabtrack/admin/setup.php", 1);
-	$head[$h][1] = $langs->trans("Settings");
-	$head[$h][2] = 'settings';
+//	$head[$h][0] = dol_buildpath("/collabtrack/admin/setup.php", 1);
+//	$head[$h][1] = $langs->trans("Settings");
+//	$head[$h][2] = 'settings';
+//	$h++;
+
+	$head[$h][0] = dol_buildpath("/collabtrack/admin/others-modules.php", 1);
+	$head[$h][1] = $langs->trans("Modules");
+	$head[$h][2] = 'modules';
 	$h++;
 
 	/*

@@ -45,14 +45,14 @@ class modCollabtrack extends DolibarrModules
 
 		// Id for module (must be unique).
 		// Use here a free id (See in Home -> System information -> Dolibarr for list of used modules id).
-		$this->numero = 141909; // TODO Go on page https://wiki.dolibarr.org/index.php/List_of_modules_id to reserve an id number for your module
+		$this->numero = 141909;
 
 		// Key text used to identify module (for permissions, menus, etc...)
 		$this->rights_class = 'collabtrack';
 
 		// Family can be 'base' (core modules),'crm','financial','hr','projects','products','ecm','technic' (transverse modules),'interface' (link with external tools),'other','...'
 		// It is used to group modules by family in module setup page
-		$this->family = "other";
+		$this->family = "projects";
 
 		// Module position in the family on 2 digits ('01', '10', '20', ...)
 		$this->module_position = '90';
@@ -71,7 +71,7 @@ class modCollabtrack extends DolibarrModules
 		// Author
 		$this->editor_name = 'THERSANE';
 		$this->editor_url = 'https://www.thersane.fr';		// Must be an external online web site
-		$this->editor_squarred_logo = '';					// Must be image filename into the module/img directory followed with @modulename. Example: 'myimage.png@collabtrack'
+		$this->editor_squarred_logo = 'thersane.png@collabtrack';					// Must be image filename into the module/img directory followed with @modulename. Example: 'myimage.png@collabtrack'
 
 		// Possible values for version are: 'development', 'experimental', 'dolibarr', 'dolibarr_deprecated', 'experimental_deprecated' or a version string like 'x.y.z'
 		$this->version = '1.0';
@@ -137,7 +137,7 @@ class modCollabtrack extends DolibarrModules
 		$this->dirs = array();
 
 		// Config pages. Put here list of php page, stored into collabtrack/admin directory, to use to setup module.
-		$this->config_page_url = array(); // "setup.php@collabtrack"
+		$this->config_page_url = array("others-modules.php@collabtrack"); //  "setup.php@collabtrack"
 
 		// Dependencies
 		// A condition to hide module
