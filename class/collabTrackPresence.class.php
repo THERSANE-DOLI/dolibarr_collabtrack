@@ -378,7 +378,7 @@ class CollabTrackPresence extends CommonObject
 		$sql.= ' AND date_last_view < "'.$this->db->idate(time() - getDolGlobalInt('COLLABTRACK_MAX_HISTORY_OFFSET', 300)).'" ';
 
 		$resql = $this->db->query($sql);
-		if(!$resql) {
+		if($resql === false) {
 			$this->errors[] = $this->db->lasterror();
 			return -1;
 		}

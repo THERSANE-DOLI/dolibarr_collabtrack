@@ -124,7 +124,7 @@ function __pingUserOnDocument($jsonResponse){
 	$addResult = $ctPresence->addElementInUserHistory((int)$user->id, (int)$data['elementid'], $data['elementtype'], !empty($data['edit']));
 	if($addResult < 0){
 		$jsonResponse->result = 0;
-		$jsonResponse->msg = 'Error add ping code '.(int)$addResult;
+		$jsonResponse->msg = 'Error add ping code '.(int)$addResult. ' '.$ctPresence->errorsToString();
 		return false;
 	}
 
