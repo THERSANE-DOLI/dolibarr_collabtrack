@@ -356,12 +356,12 @@ class CollabTrackPresence extends CommonObject
 			}
 		}
 
+		$this->db->commit();
+
 		if($this->cleanUserHistory($userid) < 0) {
-			$this->db->rollback();
 			return -4;
 		}
 
-		$this->db->commit();
 		return 0;
 	}
 
