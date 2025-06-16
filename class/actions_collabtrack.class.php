@@ -22,12 +22,12 @@
  * \brief   Example hook overload.
  */
 
-require_once DOL_DOCUMENT_ROOT.'/core/class/commonhookactions.class.php';
+require_once __DIR__ .'/../backport/commonhookactions.class.php';
 
 /**
  * Class ActionsCollabtrack
  */
-class ActionsCollabtrack extends CommonHookActions
+class ActionsCollabtrack extends ActionsCollabtrackExtend
 {
 	/**
 	 * @var DoliDB Database handler.
