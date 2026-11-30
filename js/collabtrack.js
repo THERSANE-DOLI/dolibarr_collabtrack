@@ -45,7 +45,11 @@ collabTrack = {};
 		elementid: 0,
 		elementtype: '',
 		edit: 0,
-		pingWait : 30
+		pingWait : 30,
+		// Wait between two pings without the real time service (the setting of the module)
+		pingWaitFallback: 10,
+		// The server tells the presences by the real time service: the ping is a heartbeat only
+		realtime: 0
 	};
 
 	/**
@@ -67,30 +71,98 @@ collabTrack = {};
 
 
 		o.ping();
+		// Until the tool of the real time service is known (end of the page): the usual rhythm
+		o.setPingWait(o.config.realtime ? o.config.pingWaitFallback : o.config.pingWait);
+
+		// Page closed (or put in the cache of the browser): the others see the departure at once
+		window.addEventListener('pagehide', function () {
+			o.unloadCall();
+		});
+		window.addEventListener('pageshow', function (e) {
+			if (e.persisted) {
+				o.ping();
+			}
+		});
+
+		// The tool Dolibarr.tools.realtime is defined at the end of the page
+		if (document.readyState === 'loading') {
+			document.addEventListener('DOMContentLoaded', o.listenRealtime);
+		} else {
+			o.listenRealtime();
+		}
+	}
+
+	/**
+	 * @param {number} seconds Wait between two pings
+	 */
+	o.setPingWait = function (seconds) {
+		clearInterval(o.pingInterval);
 		o.pingInterval = setInterval(()=>{
 			o.ping();
-		}, parseInt(o.config.pingWait) * 1000);
+		}, Math.max(5, parseInt(seconds) || 10) * 1000);
+	}
 
-		// window.addEventListener("beforeunload", function () {
-		// 	o.unloadCall();
-		// });
-		//
-		// document.addEventListener('visibilitychange', function() {
-		// 	if (document.visibilityState === "hidden") {
-		// 		o.unloadCall();
-		// 	}else{
-		// 		o.ping();
-		// 	}
-		// });
+	/**
+	 * With the real time service (module Real time, or the core later): arrivals, editions and departures of the
+	 * others come as events, the ping is only a heartbeat. Without it (or when it is turned off), the usual ping.
+	 */
+	o.listenRealtime = function () {
+		const RT = window.Dolibarr && Dolibarr.tools ? Dolibarr.tools.realtime : null;
+		if (!o.config.realtime || !RT || RT.status() === 'standard') {
+			return;
+		}
+		o.setPingWait(o.config.pingWait);
+		RT.on('collabtrack', 'presence', o.onPresence);
+		// Events were lost: the list is read again
+		RT.on('collabtrack', 'reset', () => o.ping());
+		if (typeof Dolibarr.on === 'function') {
+			Dolibarr.on('realtime:status', (e) => {
+				const status = e && e.detail ? e.detail.status : (e ? e.status : '');
+				// Turned off by the administrator meanwhile: back to the usual rhythm
+				if (status === 'standard') {
+					o.setPingWait(o.config.pingWaitFallback);
+				}
+			});
+		}
+	}
+
+	/**
+	 * Event « presence » of the real time service: {el, id, u, s: 'in' | 'edit' | 'out'} (numbers and codes only)
+	 */
+	o.onPresence = function (event) {
+		const d = event && event.data ? event.data : {};
+		if (d.el !== o.config.elementtype || parseInt(d.id) !== parseInt(o.config.elementid)) {
+			return;
+		}
+		const $item = $('#collab-user-connected li[data-user-id="' + parseInt(d.u) + '"]');
+		if (d.s === 'out') {
+			$item.remove();
+			return;
+		}
+		if ($item.length) {
+			$item.attr('data-edit', d.s === 'edit' ? 1 : 0);
+			return;
+		}
+		// Someone new: his name and his photo come with the list (rights checked by the server)
+		o.pingSoon();
+	}
+
+	/** One ping for several events close together */
+	o.pingSoon = function () {
+		clearTimeout(o.pingSoonTimer);
+		o.pingSoonTimer = setTimeout(() => o.ping(), 200);
 	}
 
 	o.unloadCall = function() {
-		var url = o.config.interfaceUrl;
+		if (!navigator.sendBeacon) {
+			return;
+		}
 		let fd = new FormData();
 		fd.append('action', 'unping');
-		fd.append('elementid', o.config.elementid);
-		fd.append('elementtype', o.config.elementtype);
-		navigator.sendBeacon(url, fd);
+		fd.append('token', o.newToken);
+		fd.append('data[elementid]', o.config.elementid);
+		fd.append('data[elementtype]', o.config.elementtype);
+		navigator.sendBeacon(o.config.interfaceUrl, fd);
 	}
 
 	/**

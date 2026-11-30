@@ -85,7 +85,8 @@ class ActionsCollabtrack extends ActionsCollabtrackExtend
 		if(!empty($user) && $this->isContext($parameters, 'globalcard') && !empty($object) && is_object($object) && !empty($object->element) && !empty($object->id)) {
 			require_once __DIR__ . '/collabTrackPresence.class.php';
 			$collabTrackPresence = new CollabTrackPresence($db);
-			$res = $collabTrackPresence->addElementInUserHistory($user->id, $object->id, $collabTrackPresence->getObjectElementType($object), $this->isEditAction($action));
+			// Recorded when the page is shown; the others present are told at once by the real time service when there
+			$res = $collabTrackPresence->touch($user, (int) $object->id, $collabTrackPresence->getObjectElementType($object), $this->isEditAction($action));
 			if($res < 0) {
 				$this->error = 'CollabTrackError';
 				$this->errors = $collabTrackPresence->errors;
@@ -102,7 +103,8 @@ class ActionsCollabtrack extends ActionsCollabtrackExtend
 //			if(in_array($action, ['edit', 'editline'])) {
 //				return true;
 //			}
-		return !empty($action);
+		// Some cards set the action « view » when they only show the document (third party card): reading
+		return !empty($action) && $action !== 'view';
 	}
 
 	/**
@@ -120,6 +122,7 @@ class ActionsCollabtrack extends ActionsCollabtrackExtend
 		if($print == 'print') return '';
 
 		$langs->load('collabtrack@collabtrack');
+		require_once __DIR__.'/../lib/collabtrack_realtime.lib.php';
 
 		$confToJs = [
 			'interfaceUrl' => dol_buildpath('collabtrack/interface.php', 1),
@@ -127,7 +130,10 @@ class ActionsCollabtrack extends ActionsCollabtrackExtend
 			'elementid' => $elementid,
 			'elementtype' => $elementtype,
 			'edit' => (int)$edit,
-			'pingWait' => getDolGlobalInt('COLLABTRACK_PING_WAIT', 10)
+			// Heartbeat only (60 s) when the real time service tells the arrivals and departures
+			'pingWait' => collabtrackPingWait(),
+			'pingWaitFallback' => max(5, getDolGlobalInt('COLLABTRACK_PING_WAIT', 10)),
+			'realtime' => collabtrackRealtimeActive() ? 1 : 0,
 		];
 
 		$jsLangs = [

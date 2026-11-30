@@ -92,6 +92,9 @@ if($reshook > 0) {
 elseif($action === 'ping') {
 	__pingUserOnDocument($jsonResponse);
 }
+elseif($action === 'unping') {
+	__unpingUserOnDocument($jsonResponse);
+}
 else{
 	$jsonResponse->msg = 'Action not found';
 }
@@ -121,7 +124,8 @@ function __pingUserOnDocument($jsonResponse){
 	}
 
 	$ctPresence = new CollabTrackPresence($db);
-	$addResult = $ctPresence->addElementInUserHistory((int)$user->id, (int)$data['elementid'], $data['elementtype'], !empty($data['edit']));
+	// Recorded, and told to the others present by the real time service when the state changed
+	$addResult = $ctPresence->touch($user, (int)$data['elementid'], (string)$data['elementtype'], !empty($data['edit']));
 	if($addResult < 0){
 		$jsonResponse->result = 0;
 		$jsonResponse->msg = 'Error add ping code '.(int)$addResult. ' '.$ctPresence->errorsToString();
@@ -129,39 +133,35 @@ function __pingUserOnDocument($jsonResponse){
 	}
 
 	if ($user->hasRight('collabtrack', 'presence', 'read')) {
-
-		$sql = 'SELECT entity,fk_user,element_id,element_type, MAX(action_edit) action_edit, MAX(date_last_view) date_last_view ';
-		$sql .= " FROM ".$ctPresence->db->prefix().$ctPresence->table_element.' as t';
-		$sql.= ' WHERE entity IN ('.getEntity($data['elementtype']).')';
-		$sql.= ' AND fk_user != ' . (int)$user->id;
-		$sql.= ' AND element_id = ' . (int)$data['elementid'];
-		$sql.= ' AND element_type = "'.$db->escape($data['elementtype']).'" ';
-		$sql.= ' AND date_last_view > "'.$db->idate(time() - getDolGlobalInt('COLLABTRACK_PING_OFFSET', 60)).'" ';
-		$sql.= ' GROUP BY entity,fk_user,element_id,element_type ';
-		$sql.= ' ORDER BY MAX(action_edit) DESC, rowid DESC ';
-		$sql.= ' LIMIT 50 ';
-
-		$presences = $db->getRows($sql);
-		if($presences){
-			foreach ($presences as $presence ) {
-				$userIn = new User($db);
-				if($userIn->fetch($presence->fk_user)<=0){
-					continue;
-				}
-
-				$userReadingItem = new stdClass();
-				$userReadingItem->userName = $userIn->getFullName($langs);
-				$userReadingItem->userImg = CollabTrackPresence::getUserImg($userIn, 'collab-track-user-img');
-				$userReadingItem->edit = (int)$presence->action_edit;
-				$userReadingItem->userId = $userIn->id;
-
-				$jsonResponse->data->users[] = $userReadingItem;
-			}
-		}
-
+		// One query for all the users present (no User::fetch() per person)
+		$jsonResponse->data->users = $ctPresence->presentUsers((int)$data['elementid'], (string)$data['elementtype'], (int)$user->id);
 	}
 
 	$jsonResponse->result = 1;
 	return true;
 }
 
+/**
+ * The page of the document was closed (navigator.sendBeacon on pagehide): the presence is removed at once and the
+ * others present are told, instead of waiting for the end of the offset
+ *
+ * @param collabtrack\JsonResponse $jsonResponse Answer
+ * @return bool
+ */
+function __unpingUserOnDocument($jsonResponse){
+	global $user, $db;
+
+	$data = GETPOST("data", "array");
+	if(empty($data['elementid']) || empty($data['elementtype'])){
+		$jsonResponse->msg = 'Need element';
+		return false;
+	}
+	$ctPresence = new CollabTrackPresence($db);
+	if($ctPresence->leave($user, (int)$data['elementid'], (string)$data['elementtype']) < 0){
+		$jsonResponse->result = 0;
+		$jsonResponse->msg = 'Error unping '.$ctPresence->errorsToString();
+		return false;
+	}
+	$jsonResponse->result = 1;
+	return true;
+}

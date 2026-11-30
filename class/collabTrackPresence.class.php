@@ -417,4 +417,207 @@ class CollabTrackPresence extends CommonObject
 		if (!class_exists('Form')) { include_once DOL_DOCUMENT_ROOT . '/core/class/html.form.class.php'; }
 		return Form::showphoto($modulepart, $user, 0, 0, 0, $cssClass, $imageSize, false, 1);
 	}
+
+	// ---------- Real time (RT3c) ----------
+
+	/**
+	 * Code of an element type for the real time service (numbers and short codes only), '' when it is not one
+	 *
+	 * @param string $elementtype Element type
+	 * @return string
+	 */
+	public static function realtimeCode($elementtype)
+	{
+		return preg_match('/^[a-z0-9_]{1,32}$/', (string) $elementtype) ? (string) $elementtype : '';
+	}
+
+	/**
+	 * Presence of a user on a document now: -1 absent, 0 reading, 1 editing
+	 *
+	 * @param int    $userid      User
+	 * @param int    $elementid   Document
+	 * @param string $elementtype Element type
+	 * @return int
+	 */
+	public function stateOf($userid, $elementid, $elementtype)
+	{
+		require_once __DIR__.'/../lib/collabtrack_realtime.lib.php';
+
+		$row = $this->db->getRow("SELECT COUNT(rowid) AS n, MAX(action_edit) AS e FROM ".$this->db->prefix().$this->table_element
+			." WHERE entity IN (".getEntity($elementtype).") AND fk_user = ".((int) $userid)." AND element_id = ".((int) $elementid)
+			." AND element_type = '".$this->db->escape($elementtype)."' AND date_last_view > '".$this->db->idate(dol_now() - collabtrackPresenceOffset())."'");
+
+		return is_object($row) && (int) $row->n > 0 ? ((int) $row->e > 0 ? 1 : 0) : -1;
+	}
+
+	/**
+	 * Record the presence of a user on a document (page shown, ping), and tell the others present when it changed
+	 * (arrival, edition started or ended)
+	 *
+	 * @param User   $user        User
+	 * @param int    $elementid   Document
+	 * @param string $elementtype Element type
+	 * @param bool   $edit        Editing
+	 * @return int                Result of addElementInUserHistory() (< 0 on error)
+	 */
+	public function touch(User $user, $elementid, $elementtype, $edit)
+	{
+		$before = $this->stateOf($user->id, $elementid, $elementtype);
+		$res = $this->addElementInUserHistory((int) $user->id, (int) $elementid, (string) $elementtype, $edit);
+		if ($res < 0) {
+			return $res;
+		}
+		$after = $this->stateOf($user->id, $elementid, $elementtype);
+		if ($after !== $before && $after >= 0) {
+			$this->notify($user, $elementid, $elementtype, $after > 0 ? 'edit' : 'in');
+		}
+
+		return $res;
+	}
+
+	/**
+	 * The user left the document (page closed): his presence is removed, the others present are told
+	 *
+	 * @param User   $user        User
+	 * @param int    $elementid   Document
+	 * @param string $elementtype Element type
+	 * @return int                1 removed, 0 he was not there, -1 error
+	 */
+	public function leave(User $user, $elementid, $elementtype)
+	{
+		$was = $this->stateOf($user->id, $elementid, $elementtype);
+		$sql = "DELETE FROM ".$this->db->prefix().$this->table_element." WHERE fk_user = ".((int) $user->id)." AND element_id = ".((int) $elementid)
+			." AND element_type = '".$this->db->escape($elementtype)."' AND entity IN (".getEntity($elementtype).")";
+		if (!$this->db->query($sql)) {
+			$this->errors[] = $this->db->lasterror();
+			return -1;
+		}
+		if ($was < 0) {
+			return 0;
+		}
+		$this->notify($user, $elementid, $elementtype, 'out');
+
+		return 1;
+	}
+
+	/**
+	 * The users present on a document (seen during the offset), with their state, in one query
+	 *
+	 * @param int    $elementid     Document
+	 * @param string $elementtype   Element type
+	 * @param int    $excludeUserId User left out (the one asking)
+	 * @return array<int,object{fk_user:int,action_edit:int,firstname:string,lastname:string,login:string,photo:string,gender:string,email:string,statut:int}>
+	 */
+	public function presentRows($elementid, $elementtype, $excludeUserId)
+	{
+		require_once __DIR__.'/../lib/collabtrack_realtime.lib.php';
+
+		$p = $this->db->prefix();
+		$sql = "SELECT t.fk_user, MAX(t.action_edit) AS action_edit, MAX(t.rowid) AS lastrow, u.firstname, u.lastname, u.login, u.photo, u.gender, u.email, u.statut"
+			." FROM ".$p.$this->table_element." as t INNER JOIN ".$p."user as u ON u.rowid = t.fk_user"
+			." WHERE t.entity IN (".getEntity($elementtype).") AND t.fk_user <> ".((int) $excludeUserId)." AND t.element_id = ".((int) $elementid)
+			." AND t.element_type = '".$this->db->escape($elementtype)."' AND t.date_last_view > '".$this->db->idate(dol_now() - collabtrackPresenceOffset())."'"
+			." AND u.statut = 1"
+			." GROUP BY t.fk_user, u.firstname, u.lastname, u.login, u.photo, u.gender, u.email, u.statut"
+			." ORDER BY MAX(t.action_edit) DESC, MAX(t.rowid) DESC LIMIT 50";
+		$rows = $this->db->getRows($sql);
+
+		return is_array($rows) ? $rows : array();
+	}
+
+	/**
+	 * The users present on a document, as the browser shows them (name, photo, state); no User::fetch() per person
+	 *
+	 * @param int    $elementid     Document
+	 * @param string $elementtype   Element type
+	 * @param int    $excludeUserId User left out (the one asking)
+	 * @return array<int,stdClass>
+	 */
+	public function presentUsers($elementid, $elementtype, $excludeUserId)
+	{
+		global $langs;
+
+		$out = array();
+		foreach ($this->presentRows($elementid, $elementtype, $excludeUserId) as $r) {
+			// The fields of the user that the photo and the name need, from the same query
+			$u = new User($this->db);
+			$u->id = (int) $r->fk_user;
+			$u->firstname = (string) $r->firstname;
+			$u->lastname = (string) $r->lastname;
+			$u->login = (string) $r->login;
+			$u->photo = (string) $r->photo;
+			$u->gender = (string) $r->gender;
+			$u->email = (string) $r->email;
+			$u->statut = (int) $r->statut;
+			$item = new stdClass();
+			$item->userName = $u->getFullName($langs);
+			$item->userImg = self::getUserImg($u, 'collab-track-user-img');
+			$item->edit = (int) $r->action_edit;
+			$item->userId = $u->id;
+			$out[] = $item;
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Tell the others present on a document, who may see the presences, that this user arrived, edits or left. By
+	 * the real time service only (numbers only: element type code, document, user, state); without it nothing.
+	 *
+	 * @param User   $user        User who changed
+	 * @param int    $elementid   Document
+	 * @param string $elementtype Element type
+	 * @param string $state       'in', 'edit' or 'out'
+	 * @return int                Rows written by the service, 0 when nothing was sent
+	 */
+	public function notify(User $user, $elementid, $elementtype, $state)
+	{
+		require_once __DIR__.'/../lib/collabtrack_realtime.lib.php';
+
+		$code = self::realtimeCode($elementtype);
+		if ($code === '' || !collabtrackRealtimeActive()) {
+			return 0;
+		}
+		$topics = array();
+		foreach ($this->presentRows($elementid, $elementtype, (int) $user->id) as $r) {
+			if (self::canSeePresence($this->db, (int) $r->fk_user)) {
+				$topics[] = 'user/'.((int) $r->fk_user);
+			}
+		}
+		if (!$topics) {
+			return 0;
+		}
+		$n = realtimePublish('collabtrack', $topics, 'presence', array('el' => $code, 'id' => (int) $elementid, 'u' => (int) $user->id, 's' => $state), $user);
+
+		return max(0, (int) $n);
+	}
+
+	/**
+	 * A user may see the presences of the others (permission « presence read »)
+	 *
+	 * @param DoliDB $db     Database handler
+	 * @param int    $userId User
+	 * @return bool
+	 */
+	public static function canSeePresence($db, $userId)
+	{
+		static $cache = array();
+		if (!isset($cache[$userId])) {
+			$u = new User($db);
+			$cache[$userId] = $u->fetch($userId) > 0 && (int) $u->statut === 1 && self::hasPresenceRight($u);
+		}
+
+		return $cache[$userId];
+	}
+
+	/**
+	 * @param User $u User (fetched)
+	 * @return bool
+	 */
+	protected static function hasPresenceRight(User $u)
+	{
+		$u->getrights('collabtrack');
+
+		return (bool) $u->hasRight('collabtrack', 'presence', 'read');
+	}
 }
