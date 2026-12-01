@@ -134,13 +134,17 @@ collabTrack = {};
 		if (d.el !== o.config.elementtype || parseInt(d.id) !== parseInt(o.config.elementid)) {
 			return;
 		}
-		const $item = $('#collab-user-connected li[data-user-id="' + parseInt(d.u) + '"]');
+		const user = o.userOf(parseInt(d.u));
 		if (d.s === 'out') {
-			$item.remove();
+			if (user) {
+				o.displayUsers(o.users.filter(u => u !== user));
+			}
 			return;
 		}
-		if ($item.length) {
-			$item.attr('data-edit', d.s === 'edit' ? 1 : 0);
+		if (user) {
+			// Reading or editing: the pencil and its ring follow at once
+			user.edit = d.s === 'edit' ? 1 : 0;
+			o.displayUsers(o.users);
 			return;
 		}
 		// Someone new: his name and his photo come with the list (rights checked by the server)
@@ -193,32 +197,303 @@ collabTrack = {};
 		});
 	}
 
-	o.displayUsers = function(dataResults){
-		let domId = 'collab-user-connected';
-		let $displayContainer = $('#'+domId);
-		$displayContainer.empty();
+	/** Portraits shown in the block, the others counted in « +N » */
+	o.maxShown = 5;
+	/** Users present, as the server gave them (name, photo, state, arrival) */
+	o.users = [];
 
-		if($displayContainer.length === 0){
-			$displayContainer = $('<div />').appendTo('body');
-			$displayContainer.attr('id', domId);
-			$displayContainer.addClass('--bottom-left');
+	/** DoliTalk on the page: a click on a portrait opens the direct conversation */
+	o.talk = function () {
+		const T = window.Dolibarr && Dolibarr.tools ? Dolibarr.tools.talk : null;
+		return T && typeof T.openWith === 'function' ? T : null;
+	}
+
+	const SVG_DOC = '<svg class="collab-doc" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5L13 3.5zM8 13h8v1.6H8V13zm0 3.4h8V18H8v-1.6z"/></svg>';
+	const SVG_PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.3V21h3.7L17.8 9.9l-3.7-3.7L3 17.3zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7L20.7 7z"/></svg>';
+	const SVG_CHAT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>';
+
+	/**
+	 * The block of the people present: a grip with the picto of a document (never mistaken for the portraits of the
+	 * messaging), the portraits, « +N ». Built once, then updated: an arrival does not restart the others.
+	 */
+	o.block = function () {
+		let box = document.getElementById('collab-user-connected');
+		if (box) {
+			return box;
 		}
-
-		let $listContainer = $('<ul />').appendTo($displayContainer);
-
-		dataResults.forEach((user) => {
-
-			let listItem = $('<li />');
-			listItem.attr('title', user.userName);
-			listItem.attr('data-user-id', user.userId);
-			listItem.attr('data-edit', user.edit);
-
-			if(user.userImg.length > 0){
-				$(user.userImg).appendTo(listItem);``
-			}
-
-			listItem.appendTo($listContainer)
+		box = document.createElement('div');
+		box.id = 'collab-user-connected';
+		box.setAttribute('role', 'group');
+		box.setAttribute('aria-label', o.langs.OnThisCard || '');
+		box.hidden = true;
+		const grip = document.createElement('span');
+		grip.className = 'collab-grip';
+		grip.setAttribute('aria-label', o.langs.Move || '');
+		grip.innerHTML = '<span class="collab-dots"></span>' + SVG_DOC;
+		box.appendChild(grip);
+		const list = document.createElement('span');
+		list.className = 'collab-list';
+		box.appendChild(list);
+		const more = document.createElement('span');
+		more.className = 'collab-more';
+		more.tabIndex = 0;
+		box.appendChild(more);
+		document.body.appendChild(box);
+		o.bindDrag(box, grip);
+		o.bindTip(box);
+		window.addEventListener('resize', () => o.place());
+		// Portraits and counts of DoliTalk change: the block keeps clear of them, the unread marks follow
+		document.addEventListener('dolitalk:unread', () => {
+			o.marks();
+			o.place();
 		});
+		// The bubble of DoliTalk (or another floating bubble) moved
+		document.addEventListener('dolibarr:floating:changed', () => o.place());
+		return box;
+	}
+
+	o.displayUsers = function (dataResults) {
+		o.users = Array.isArray(dataResults) ? dataResults : [];
+		const box = o.block();
+		const list = box.querySelector('.collab-list');
+		const ids = o.users.slice(0, o.maxShown).map(u => String(parseInt(u.userId)));
+		// Gone: removed; still there: kept as they are (their animation is not played again)
+		list.querySelectorAll('.collab-av').forEach(a => {
+			if (!ids.includes(a.dataset.userId)) {
+				a.remove();
+			}
+		});
+		o.users.slice(0, o.maxShown).forEach((user, i) => {
+			const id = String(parseInt(user.userId));
+			let a = list.querySelector('.collab-av[data-user-id="' + id + '"]');
+			if (!a) {
+				a = document.createElement('span');
+				a.className = 'collab-av';
+				a.dataset.userId = id;
+				a.innerHTML = (user.userImg || '') + '<span class="collab-pen">' + SVG_PEN + '<i></i></span><span class="collab-chat" hidden>' + SVG_CHAT + '</span>';
+				a.addEventListener('click', () => o.write(id));
+				a.addEventListener('keydown', (e) => {
+					if (e.key === 'Enter' || e.key === ' ') {
+						e.preventDefault();
+						o.write(id);
+					}
+				});
+			}
+			a.dataset.edit = parseInt(user.edit) > 0 ? '1' : '0';
+			a.style.zIndex = String(o.maxShown - i);
+			// Moved only when its rank changed: moving it would play its animation again
+			if (list.children[i] !== a) {
+				list.insertBefore(a, list.children[i] || null);
+			}
+		});
+		const extra = o.users.length - o.maxShown;
+		const more = box.querySelector('.collab-more');
+		more.hidden = extra <= 0;
+		more.textContent = extra > 0 ? '+' + extra : '';
+		box.hidden = o.users.length === 0;
+		o.marks();
+		o.place();
+	}
+
+	/** Who still reads or edits, and the clicks to DoliTalk: on each portrait */
+	o.marks = function () {
+		const T = o.talk();
+		document.querySelectorAll('#collab-user-connected .collab-av').forEach(a => {
+			const user = o.userOf(a.dataset.userId);
+			const editing = a.dataset.edit === '1';
+			const chat = a.querySelector('.collab-chat');
+			if (chat) {
+				chat.hidden = !(T && typeof T.unreadFrom === 'function' && T.unreadFrom(a.dataset.userId) > 0);
+			}
+			a.classList.toggle('collab-clickable', !!T);
+			a.tabIndex = 0;
+			a.setAttribute('role', T ? 'button' : 'img');
+			a.setAttribute('aria-label', (user ? user.userName : '') + ', ' + (editing ? o.langs.Editing : o.langs.Viewing));
+		});
+	}
+
+	o.userOf = function (id) {
+		return o.users.find(u => String(parseInt(u.userId)) === String(id)) || null;
+	}
+
+	/** A click on a portrait: his direct conversation in DoliTalk (its rights checked there) */
+	o.write = function (id) {
+		const T = o.talk();
+		if (T) {
+			o.hideTip();
+			T.openWith(parseInt(id));
+		}
+	}
+
+	/**
+	 * Place of the block: the one chosen by the user (side, distance to the top), else on the left above the bubble
+	 * of DoliTalk and its portraits. Never at the bottom right: the sticky buttons of Dolibarr are there.
+	 */
+	o.place = function () {
+		const box = document.getElementById('collab-user-connected');
+		if (!box || box.classList.contains('collab-dragging')) {
+			return;
+		}
+		const p = o.config.place;
+		box.style.top = box.style.bottom = box.style.left = box.style.right = '';
+		const h = box.offsetHeight || 46;
+		if (p && (p.side === 'left' || p.side === 'right')) {
+			const max = window.innerHeight - h - (p.side === 'right' ? 70 : 8);
+			box.style.top = Math.max(8, Math.min(parseInt(p.y) || 0, max)) + 'px';
+			// The style sheet places it at the bottom left: both are undone here
+			box.style.bottom = 'auto';
+			box.style.left = box.style.right = 'auto';
+			box.style[p.side] = '8px';
+			return;
+		}
+		box.style.left = '8px';
+		let bottom = 18;
+		const root = document.querySelector('.dolitalk-root');
+		const btn = root ? root.querySelector('.dolitalk-button') : null;
+		if (btn && !btn.getBoundingClientRect().width && o.lastBottom) {
+			// The bubble of DoliTalk is hidden (its panel is open): the block stays where it was
+			box.style.bottom = o.lastBottom + 'px';
+			return;
+		}
+		if (btn) {
+			const r = btn.getBoundingClientRect();
+			// DoliTalk on the left at the bottom: above its bubble and its portraits
+			if (r.width && r.left + r.width / 2 < window.innerWidth / 2 && r.top > window.innerHeight / 2) {
+				let top = r.top;
+				root.querySelectorAll('.dolitalk-heads:not([hidden]), .dolitalk-headb').forEach(el => {
+					const rr = el.getBoundingClientRect();
+					if (rr.height) {
+						top = Math.min(top, rr.top);
+					}
+				});
+				bottom = window.innerHeight - top + 10;
+			}
+		}
+		o.lastBottom = bottom;
+		box.style.bottom = bottom + 'px';
+	}
+
+	/** Dragged by its grip: free while moving, then against the nearest side, kept for the user */
+	o.bindDrag = function (box, grip) {
+		let drag = null;
+		grip.addEventListener('pointerdown', (e) => {
+			const r = box.getBoundingClientRect();
+			drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+			box.classList.add('collab-dragging');
+			grip.setPointerCapture(e.pointerId);
+			o.hideTip();
+			e.preventDefault();
+		});
+		grip.addEventListener('pointermove', (e) => {
+			if (!drag) {
+				return;
+			}
+			const x = Math.max(4, Math.min(e.clientX - drag.dx, window.innerWidth - box.offsetWidth - 4));
+			const y = Math.max(4, Math.min(e.clientY - drag.dy, window.innerHeight - box.offsetHeight - 4));
+			box.style.right = box.style.bottom = 'auto';
+			box.style.left = x + 'px';
+			box.style.top = y + 'px';
+		});
+		const drop = () => {
+			if (!drag) {
+				return;
+			}
+			drag = null;
+			box.classList.remove('collab-dragging');
+			const r = box.getBoundingClientRect();
+			o.config.place = { side: r.left + r.width / 2 > window.innerWidth / 2 ? 'right' : 'left', y: Math.round(r.top) };
+			o.place();
+			o.callInterface('place', o.config.place, () => {}, () => {});
+		};
+		grip.addEventListener('pointerup', drop);
+		grip.addEventListener('pointercancel', drop);
+		// Double click on the grip: back to its place by default
+		grip.addEventListener('dblclick', () => {
+			o.config.place = null;
+			o.place();
+			o.callInterface('place', {}, () => {}, () => {});
+		});
+	}
+
+	/** Help of a portrait, after a short wait: name, reading or editing, since when, DoliTalk */
+	o.bindTip = function (box) {
+		let timer = 0;
+		const show = (a) => {
+			clearTimeout(timer);
+			timer = setTimeout(() => o.showTip(a), 350);
+		};
+		box.addEventListener('mouseover', (e) => {
+			const a = e.target.closest('.collab-av, .collab-more');
+			if (a) {
+				show(a);
+			}
+		});
+		box.addEventListener('mouseleave', () => {
+			clearTimeout(timer);
+			o.hideTip();
+		});
+		box.addEventListener('focusin', (e) => {
+			const a = e.target.closest('.collab-av, .collab-more');
+			if (a) {
+				show(a);
+			}
+		});
+		box.addEventListener('focusout', () => {
+			clearTimeout(timer);
+			o.hideTip();
+		});
+	}
+
+	o.showTip = function (a) {
+		let tip = document.getElementById('collab-tip');
+		if (!tip) {
+			tip = document.createElement('div');
+			tip.id = 'collab-tip';
+			tip.setAttribute('role', 'tooltip');
+			document.body.appendChild(tip);
+		}
+		tip.textContent = '';
+		const line = (text, cls) => {
+			const d = document.createElement('div');
+			d.className = cls || '';
+			d.textContent = text;
+			tip.appendChild(d);
+		};
+		if (a.classList.contains('collab-more')) {
+			// The ones counted in « +N »
+			o.users.slice(o.maxShown).forEach(u => line(u.userName, 'collab-tip-name'));
+		} else {
+			const user = o.userOf(a.dataset.userId);
+			if (!user) {
+				return;
+			}
+			const editing = a.dataset.edit === '1';
+			line(user.userName, 'collab-tip-name');
+			line(editing ? o.langs.Editing : o.langs.Viewing, editing ? 'collab-tip-edit' : 'collab-tip-view');
+			if (user.sinceLabel) {
+				line(String(o.langs.Since || '%s').replace('%s', user.sinceLabel));
+			}
+			const T = o.talk();
+			if (T) {
+				if (typeof T.unreadFrom === 'function' && T.unreadFrom(a.dataset.userId) > 0) {
+					line(o.langs.Unread, 'collab-tip-unread');
+				}
+				line(o.langs.WriteTo, 'collab-tip-go');
+			}
+		}
+		tip.hidden = false;
+		const r = a.getBoundingClientRect();
+		const left = Math.max(8, Math.min(r.left, window.innerWidth - tip.offsetWidth - 8));
+		const above = r.top - tip.offsetHeight - 10;
+		tip.style.left = left + 'px';
+		tip.style.top = (above > 8 ? above : r.bottom + 10) + 'px';
+	}
+
+	o.hideTip = function () {
+		const tip = document.getElementById('collab-tip');
+		if (tip) {
+			tip.hidden = true;
+		}
 	}
 
 	/**

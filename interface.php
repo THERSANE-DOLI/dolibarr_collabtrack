@@ -95,6 +95,9 @@ elseif($action === 'ping') {
 elseif($action === 'unping') {
 	__unpingUserOnDocument($jsonResponse);
 }
+elseif($action === 'place') {
+	__placeOfTheBlock($jsonResponse);
+}
 else{
 	$jsonResponse->msg = 'Action not found';
 }
@@ -160,6 +163,32 @@ function __unpingUserOnDocument($jsonResponse){
 	if($ctPresence->leave($user, (int)$data['elementid'], (string)$data['elementtype']) < 0){
 		$jsonResponse->result = 0;
 		$jsonResponse->msg = 'Error unping '.$ctPresence->errorsToString();
+		return false;
+	}
+	$jsonResponse->result = 1;
+	return true;
+}
+
+/**
+ * Place of the block of the people present chosen by the user (dragged by its grip), or back to the default
+ *
+ * @param collabtrack\JsonResponse $jsonResponse Answer
+ * @return bool
+ */
+function __placeOfTheBlock($jsonResponse)
+{
+	global $user, $db, $conf;
+
+	require_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
+	$data = GETPOST('data', 'array');
+	$side = isset($data['side']) ? (string) $data['side'] : '';
+	$value = '';
+	if (in_array($side, array('left', 'right'), true)) {
+		$value = (string) json_encode(array('side' => $side, 'y' => min(5000, max(0, (int) ($data['y'] ?? 0)))));
+	}
+	if (dol_set_user_param($db, $conf, $user, array('COLLABTRACK_PLACE' => $value)) < 0) {
+		$jsonResponse->result = 0;
+		$jsonResponse->msg = 'Error place';
 		return false;
 	}
 	$jsonResponse->result = 1;

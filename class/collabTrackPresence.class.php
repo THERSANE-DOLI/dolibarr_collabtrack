@@ -103,6 +103,8 @@ class CollabTrackPresence extends CommonObject
 		'element_type' => array('type'=>'varchar(60)', 'label'=>'Elementtype', 'enabled'=>'1', 'position'=>35, 'notnull'=>0, 'visible'=>-1,),
 		'action_edit' => array('type'=>'varchar(32)', 'label'=>'ActionEdit', 'enabled'=>'1', 'position'=>35, 'notnull'=>0, 'visible'=>-1,),
 		'date_last_view' => array('type'=>'timestamp', 'label'=>'DateLastView', 'enabled'=>'1', 'position'=>40, 'notnull'=>1, 'visible'=>1,),
+		// Arrival on the document (1.3.0): kept when the user goes from reading to editing
+		'datec' => array('type'=>'datetime', 'label'=>'DateCreation', 'enabled'=>'1', 'position'=>45, 'notnull'=>0, 'visible'=>-2,),
 	);
 	public $rowid;
 	public $entity;
@@ -112,6 +114,7 @@ class CollabTrackPresence extends CommonObject
 	public $element_type;
 	public $date_last_view;
 	public $action_edit;
+	public $datec;
 
 	/**
 	 * Constructor
@@ -350,6 +353,8 @@ class CollabTrackPresence extends CommonObject
 			$this->element_type = $elementtype;
 			$this->date_last_view = dol_now();
 			$this->action_edit = (int)$edit;
+			// Arrival: the one of his reading still there when he starts editing (and the reverse)
+			$this->datec = $this->arrivalOf($userid, $elementid, $elementtype);
 			if($this->create($user) < 0){
 				$this->db->rollback();
 				return -3;
@@ -413,10 +418,24 @@ class CollabTrackPresence extends CommonObject
 	 */
 	static public function getUserImg(User $user, $cssClass = '', $imageSize = 'small')
 	{
+		global $langs;
+
+		// No photo: his initials on a colour of his own (as DoliTalk), never the same grey silhouette for everyone
+		if ((string) $user->photo === '') {
+			$first = trim((string) $user->firstname);
+			$last = trim((string) $user->lastname);
+			$letters = $first !== '' && $last !== '' ? dol_substr($first, 0, 1, 'UTF-8').dol_substr($last, 0, 1, 'UTF-8') : dol_substr($first !== '' ? $first : ($last !== '' ? $last : (string) $user->login), 0, 2, 'UTF-8');
+			$colour = self::INITIALS_COLOURS[((int) $user->id) % count(self::INITIALS_COLOURS)];
+
+			return '<span class="collab-initials'.($cssClass ? ' '.$cssClass : '').'" style="background-color: '.$colour.'">'.dol_escape_htmltag(dol_strtoupper($letters)).'</span>';
+		}
 		$modulepart = 'userphoto';
 		if (!class_exists('Form')) { include_once DOL_DOCUMENT_ROOT . '/core/class/html.form.class.php'; }
 		return Form::showphoto($modulepart, $user, 0, 0, 0, $cssClass, $imageSize, false, 1);
 	}
+
+	/** Colours of the initials (the ones of DoliTalk): white text readable on each */
+	const INITIALS_COLOURS = array('#1f6f8b', '#a93226', '#6c3483', '#1d7a46', '#9a4a00', '#2e4053', '#8e2a5c', '#0f6b62');
 
 	// ---------- Real time (RT3c) ----------
 
@@ -448,6 +467,26 @@ class CollabTrackPresence extends CommonObject
 			." AND element_type = '".$this->db->escape($elementtype)."' AND date_last_view > '".$this->db->idate(dol_now() - collabtrackPresenceOffset())."'");
 
 		return is_object($row) && (int) $row->n > 0 ? ((int) $row->e > 0 ? 1 : 0) : -1;
+	}
+
+	/**
+	 * Arrival of a user still present on a document (his oldest row not expired), now when he just arrives
+	 *
+	 * @param int    $userid      User
+	 * @param int    $elementid   Document
+	 * @param string $elementtype Element type
+	 * @return int                Timestamp
+	 */
+	public function arrivalOf($userid, $elementid, $elementtype)
+	{
+		require_once __DIR__.'/../lib/collabtrack_realtime.lib.php';
+
+		$row = $this->db->getRow("SELECT MIN(datec) AS since FROM ".$this->db->prefix().$this->table_element
+			." WHERE entity IN (".getEntity($elementtype).") AND fk_user = ".((int) $userid)." AND element_id = ".((int) $elementid)
+			." AND element_type = '".$this->db->escape($elementtype)."' AND date_last_view > '".$this->db->idate(dol_now() - collabtrackPresenceOffset())."'");
+		$since = is_object($row) && !empty($row->since) ? (int) $this->db->jdate($row->since) : 0;
+
+		return $since > 0 ? $since : dol_now();
 	}
 
 	/**
@@ -506,14 +545,14 @@ class CollabTrackPresence extends CommonObject
 	 * @param int    $elementid     Document
 	 * @param string $elementtype   Element type
 	 * @param int    $excludeUserId User left out (the one asking)
-	 * @return array<int,object{fk_user:int,action_edit:int,firstname:string,lastname:string,login:string,photo:string,gender:string,email:string,statut:int}>
+	 * @return array<int,object{fk_user:int,action_edit:int,since:string,firstname:string,lastname:string,login:string,photo:string,gender:string,email:string,statut:int}>
 	 */
 	public function presentRows($elementid, $elementtype, $excludeUserId)
 	{
 		require_once __DIR__.'/../lib/collabtrack_realtime.lib.php';
 
 		$p = $this->db->prefix();
-		$sql = "SELECT t.fk_user, MAX(t.action_edit) AS action_edit, MAX(t.rowid) AS lastrow, u.firstname, u.lastname, u.login, u.photo, u.gender, u.email, u.statut"
+		$sql = "SELECT t.fk_user, MAX(t.action_edit) AS action_edit, MAX(t.rowid) AS lastrow, COALESCE(MIN(t.datec), MIN(t.date_last_view)) AS since, u.firstname, u.lastname, u.login, u.photo, u.gender, u.email, u.statut"
 			." FROM ".$p.$this->table_element." as t INNER JOIN ".$p."user as u ON u.rowid = t.fk_user"
 			." WHERE t.entity IN (".getEntity($elementtype).") AND t.fk_user <> ".((int) $excludeUserId)." AND t.element_id = ".((int) $elementid)
 			." AND t.element_type = '".$this->db->escape($elementtype)."' AND t.date_last_view > '".$this->db->idate(dol_now() - collabtrackPresenceOffset())."'"
@@ -554,6 +593,10 @@ class CollabTrackPresence extends CommonObject
 			$item->userImg = self::getUserImg($u, 'collab-track-user-img');
 			$item->edit = (int) $r->action_edit;
 			$item->userId = $u->id;
+			// Arrival: the hour today, the day and the hour before
+			$since = (int) $this->db->jdate($r->since);
+			$item->since = $since;
+			$item->sinceLabel = $since > 0 ? dol_print_date($since, dol_print_date($since, '%Y%m%d', 'tzuserrel') === dol_print_date(dol_now(), '%Y%m%d', 'tzuserrel') ? '%H:%M' : 'dayhour', 'tzuserrel') : '';
 			$out[] = $item;
 		}
 

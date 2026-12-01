@@ -65,3 +65,20 @@ function collabtrackPingWait()
 {
 	return collabtrackRealtimeActive() ? 60 : max(5, getDolGlobalInt('COLLABTRACK_PING_WAIT', 10));
 }
+
+/**
+ * Place of the block of the people present, chosen by the user (user parameter COLLABTRACK_PLACE)
+ *
+ * @param User|null $user User
+ * @return array{side:string,y:int}|null Side (left or right) and distance to the top of the window, null: the default
+ */
+function collabtrackPlace($user)
+{
+	$raw = is_object($user) && isset($user->conf->COLLABTRACK_PLACE) ? (string) $user->conf->COLLABTRACK_PLACE : '';
+	$v = $raw !== '' ? json_decode($raw, true) : null;
+	if (!is_array($v) || !in_array($v['side'] ?? '', array('left', 'right'), true)) {
+		return null;
+	}
+
+	return array('side' => $v['side'], 'y' => min(5000, max(0, (int) ($v['y'] ?? 0))));
+}

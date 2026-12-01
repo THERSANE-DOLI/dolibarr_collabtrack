@@ -9,6 +9,17 @@
 - Improves collaboration and reduces edit conflicts
 - Seamless integration with Dolibarr UI
 
+### Block of the people present
+
+- Shown with the picto of a document, on the left above the bubble of DoliTalk; dragged by its grip to another place
+  (kept for each user, double click on the grip to put it back). Never at the bottom right: the sticky buttons of
+  Dolibarr are there.
+- Help of a portrait: name, reading or editing, since when. Editing: an orange ring and a pencil that writes once, then
+  the ring breathes every 20 s (no movement when the system asks for less motion). Editing means the form of the card
+  or of a line, a field edited in place (`edit_*`), a new document (`create`).
+- With DoliTalk (`Dolibarr.tools.talk`): a click on a portrait opens his direct conversation, and a small bubble shows
+  when he wrote you a message not read (`unreadFrom()`, event `dolitalk:unread`).
+
 ### 🔧 Requirements:
 - Dolibarr version 20.0 or later
 

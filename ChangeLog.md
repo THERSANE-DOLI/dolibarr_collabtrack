@@ -1,5 +1,13 @@
 # CHANGELOG MODULE COLLABTRACK FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 1.3
+
+- NEW : Block of the people present, told apart from the messaging, with DoliTalk - 1.3.0 (reactivate: column of the arrival)
+  - picto of a document and grip: on the left above DoliTalk, dragged where the user wants (never over the sticky buttons)
+  - help of a portrait: reading or editing, since when; editing shown by an orange ring and a pencil that writes
+  - click on a portrait: his direct conversation in DoliTalk; a bubble when he wrote a message not read
+  - editing only for the real forms (edit, edit_*, create), no longer for every action; texts in 5 languages
+
 ## 1.2
 
 - NEW : Presence in real time with the module Real time (mode Fast or Instant) - 1.2.0

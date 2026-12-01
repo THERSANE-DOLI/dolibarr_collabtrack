@@ -1,0 +1,20 @@
+# Collabtrack
+ModuleCollabtrackName = Collab track
+ModuleCollabtrackDesc = Permite ver en tiempo real qué usuarios están consultando o modificando un documento. Mejora la colaboración ofreciendo una visibilidad en directo del acceso a los documentos compartidos.
+CollabtrackSetup = Configuración de Collabtrack
+Settings = Ajustes
+CollabtrackSetupPage = Página de configuración de Collabtrack
+NewSection = Nueva sección
+About = Acerca de
+CollabtrackAbout = Acerca de Collabtrack
+CollabtrackAboutPage = Página de información de Collabtrack
+CollabtrackArea = Inicio Collabtrack
+
+# Block of the people present (1.3.0)
+CollabtrackOnThisCard = En esta ficha
+CollabtrackViewing = está consultando esta ficha
+CollabtrackEditing = está modificando esta ficha
+CollabtrackSince = desde %s
+CollabtrackUnread = le ha escrito un mensaje no leído
+CollabtrackWriteTo = Clic para escribir
+CollabtrackMove = Mover (doble clic: volver a su sitio)

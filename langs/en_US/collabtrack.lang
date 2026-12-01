@@ -30,3 +30,12 @@ CollabtrackAboutPage = Collabtrack about page
 CollabtrackArea = Home Collabtrack
 
 
+
+# Block of the people present (1.3.0)
+CollabtrackOnThisCard = On this card
+CollabtrackViewing = is reading this card
+CollabtrackEditing = is editing this card
+CollabtrackSince = since %s
+CollabtrackUnread = wrote you a message not read
+CollabtrackWriteTo = Click to write to this person
+CollabtrackMove = Move (double click: back to its place)

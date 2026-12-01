@@ -9,3 +9,12 @@ About = A propos de
 CollabtrackAbout = A propos de Collabtrack
 CollabtrackAboutPage = Page d'accueil de Collabtrack
 CollabtrackArea = Accueil Collabtrack
+
+# Block of the people present (1.3.0)
+CollabtrackOnThisCard = Sur cette fiche
+CollabtrackViewing = consulte cette fiche
+CollabtrackEditing = modifie cette fiche
+CollabtrackSince = depuis %s
+CollabtrackUnread = vous a écrit un message non lu
+CollabtrackWriteTo = Cliquer pour lui écrire
+CollabtrackMove = Déplacer (double clic : remettre à sa place)

@@ -103,8 +103,9 @@ class ActionsCollabtrack extends ActionsCollabtrackExtend
 //			if(in_array($action, ['edit', 'editline'])) {
 //				return true;
 //			}
-		// Some cards set the action « view » when they only show the document (third party card): reading
-		return !empty($action) && $action !== 'view';
+		// Editing: the form of the card or of a line, a field edited in place (edit_*), a new document. The other
+		// actions (generate the PDF, open « Send by email », confirm a validation...) only read the document.
+		return !empty($action) && (bool) preg_match('/^(edit|create)/', (string) $action);
 	}
 
 	/**
@@ -134,10 +135,19 @@ class ActionsCollabtrack extends ActionsCollabtrackExtend
 			'pingWait' => collabtrackPingWait(),
 			'pingWaitFallback' => max(5, getDolGlobalInt('COLLABTRACK_PING_WAIT', 10)),
 			'realtime' => collabtrackRealtimeActive() ? 1 : 0,
+			// Place of the block chosen by the user (side, distance to the top), else above the bubble of DoliTalk
+			'place' => collabtrackPlace($GLOBALS['user']),
 		];
 
 		$jsLangs = [
-			'errorAjaxCall' => $langs->trans('ErrorAjaxCall')
+			'errorAjaxCall' => $langs->trans('ErrorAjaxCall'),
+			'OnThisCard' => $langs->transnoentitiesnoconv('CollabtrackOnThisCard'),
+			'Viewing' => $langs->transnoentitiesnoconv('CollabtrackViewing'),
+			'Editing' => $langs->transnoentitiesnoconv('CollabtrackEditing'),
+			'Since' => $langs->transnoentitiesnoconv('CollabtrackSince', '%s'),
+			'Unread' => $langs->transnoentitiesnoconv('CollabtrackUnread'),
+			'WriteTo' => $langs->transnoentitiesnoconv('CollabtrackWriteTo'),
+			'Move' => $langs->transnoentitiesnoconv('CollabtrackMove'),
 		];
 
 		return '<script nonce="' . getNonce() . '" >collabTrack.init(' . json_encode($confToJs) . ', ' . json_encode($jsLangs) . ');</script>';

@@ -200,6 +200,46 @@ class CollabTrackRealtimeTest extends TestCase
 	}
 
 	/**
+	 * Arrival kept when the user goes from reading to editing, shown as an hour today
+	 *
+	 * @return void
+	 */
+	public function testArrivalKeptWhenEditing()
+	{
+		$p = new CollabTrackPresence($this->db);
+		$b = $this->users['b'];
+		$p->touch($b, self::DOC, 'societe', false);
+		$arrived = $this->db->getRow("SELECT datec FROM ".$this->db->prefix()."collabtrack_presence WHERE fk_user = ".((int) $b->id)." AND element_id = ".self::DOC." AND action_edit = 0");
+		$this->assertNotEmpty($arrived->datec);
+		// Its reading row a minute older: the editing row takes the same arrival
+		$this->db->query("UPDATE ".$this->db->prefix()."collabtrack_presence SET datec = '".$this->db->idate(dol_now() - 60)."' WHERE fk_user = ".((int) $b->id)." AND element_id = ".self::DOC);
+		$p->touch($b, self::DOC, 'societe', true);
+		$rows = $this->db->getRows("SELECT datec FROM ".$this->db->prefix()."collabtrack_presence WHERE fk_user = ".((int) $b->id)." AND element_id = ".self::DOC." ORDER BY action_edit LIMIT 2");
+		$this->assertCount(2, $rows);
+		$this->assertSame($rows[0]->datec, $rows[1]->datec);
+		$list = $p->presentUsers(self::DOC, 'societe', (int) $this->users['a']->id);
+		$this->assertSame((int) $this->db->jdate($rows[0]->datec), $list[0]->since);
+		$this->assertMatchesRegularExpression('/^\d{2}:\d{2}$/', $list[0]->sinceLabel);
+	}
+
+	/**
+	 * Editing: the forms only, never the other actions of a card
+	 *
+	 * @return void
+	 */
+	public function testEditActions()
+	{
+		require_once dirname(__DIR__, 2).'/class/actions_collabtrack.class.php';
+		$hooks = new ActionsCollabtrack($this->db);
+		foreach (array('edit', 'editline', 'edit_ref_client', 'create') as $action) {
+			$this->assertTrue($hooks->isEditAction($action), $action);
+		}
+		foreach (array('', 'view', 'builddoc', 'presend', 'confirm_validate', 'modif', 'classifyclosed') as $action) {
+			$this->assertFalse($hooks->isEditAction($action), $action);
+		}
+	}
+
+	/**
 	 * @return void
 	 */
 	public function testNothingSentWithoutTheService()
