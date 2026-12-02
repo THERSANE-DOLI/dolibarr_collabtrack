@@ -67,18 +67,35 @@ function collabtrackPingWait()
 }
 
 /**
- * Place of the block of the people present, chosen by the user (user parameter COLLABTRACK_PLACE)
+ * Place of the block of the people present chosen by the user: corner it is anchored to (v top|bottom, h left|right)
+ * and distances to both edges of that corner, so it follows the changes of size of the window. An old place (side,
+ * distance to the top) becomes the top corner of that side.
  *
- * @param User|null $user User
- * @return array{side:string,y:int}|null Side (left or right) and distance to the top of the window, null: the default
+ * @param User|null                 $user User whose place is read (when $data is null)
+ * @param array<string,mixed>|null  $data Place to check instead (sent by the browser)
+ * @return array{v:string,h:string,x:int,y:int}|null Place, null for the place by default
  */
-function collabtrackPlace($user)
+function collabtrackPlace($user, $data = null)
 {
-	$raw = is_object($user) && isset($user->conf->COLLABTRACK_PLACE) ? (string) $user->conf->COLLABTRACK_PLACE : '';
-	$v = $raw !== '' ? json_decode($raw, true) : null;
-	if (!is_array($v) || !in_array($v['side'] ?? '', array('left', 'right'), true)) {
+	if ($data === null) {
+		$raw = is_object($user) && isset($user->conf->COLLABTRACK_PLACE) ? (string) $user->conf->COLLABTRACK_PLACE : '';
+		$data = $raw !== '' ? json_decode($raw, true) : null;
+	}
+	if (!is_array($data)) {
+		return null;
+	}
+	$side = (string) ($data['side'] ?? '');
+	if (in_array($side, array('left', 'right'), true)) {
+		$data = array('v' => 'top', 'h' => $side, 'x' => 8, 'y' => $data['y'] ?? 0);
+	}
+	if (!in_array($data['v'] ?? '', array('top', 'bottom'), true) || !in_array($data['h'] ?? '', array('left', 'right'), true)) {
 		return null;
 	}
 
-	return array('side' => $v['side'], 'y' => min(5000, max(0, (int) ($v['y'] ?? 0))));
+	return array(
+		'v' => (string) $data['v'],
+		'h' => (string) $data['h'],
+		'x' => min(5000, max(0, (int) ($data['x'] ?? 0))),
+		'y' => min(5000, max(0, (int) ($data['y'] ?? 0))),
+	);
 }

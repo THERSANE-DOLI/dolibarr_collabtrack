@@ -2,6 +2,9 @@
 
 ## 1.3
 
+- FIX : Block of the people present anchored to the nearest corner, like the bubble of DoliTalk - 1.3.1
+  - it keeps its distances to the edges of that corner when the window changes size, no longer over another bubble
+  - marker of the corner while it is dragged, lined up with the floating buttons nearby
 - NEW : Block of the people present, told apart from the messaging, with DoliTalk - 1.3.0 (reactivate: column of the arrival)
   - picto of a document and grip: on the left above DoliTalk, dragged where the user wants (never over the sticky buttons)
   - help of a portrait: reading or editing, since when; editing shown by an orange ring and a pencil that writes

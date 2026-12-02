@@ -325,28 +325,60 @@ collabTrack = {};
 		}
 	}
 
+	/** Margin to the edges of the window, stuck to an edge when dropped this near, lined up with a floating button this near */
+	const MARGIN = 8;
+	const SNAP = 16;
+	const ALIGN = 12;
+
+	/** Height kept free at the top of the window: the top menu of Dolibarr (sticky), plus a small gap */
+	o.topLimit = function () {
+		const bar = document.getElementById('id-top');
+		return bar && bar.offsetParent !== null ? bar.offsetHeight + 8 : 0;
+	}
+
+	/** Place kept by the user: anchored to a corner (v, h) with its distances to both edges (x, y), like DoliTalk */
+	o.userPlace = function () {
+		const p = o.config.place;
+		if (!p || typeof p !== 'object') {
+			return null;
+		}
+		// Old place (side, distance to the top): against that side, from the top
+		if (p.side === 'left' || p.side === 'right') {
+			return { v: 'top', h: p.side, x: MARGIN, y: parseInt(p.y) || 0 };
+		}
+		if ((p.v === 'top' || p.v === 'bottom') && (p.h === 'left' || p.h === 'right')) {
+			return { v: p.v, h: p.h, x: parseInt(p.x) || 0, y: parseInt(p.y) || 0 };
+		}
+		return null;
+	}
+
 	/**
-	 * Place of the block: the one chosen by the user (side, distance to the top), else on the left above the bubble
-	 * of DoliTalk and its portraits. Never at the bottom right: the sticky buttons of Dolibarr are there.
+	 * Place of the block: the one chosen by the user (nearest corner and distances to its edges, so it follows the
+	 * changes of size of the window), else on the left above the bubble of DoliTalk and its portraits. Never at the
+	 * bottom right by default: the sticky buttons of Dolibarr are there.
 	 */
 	o.place = function () {
 		const box = document.getElementById('collab-user-connected');
 		if (!box || box.classList.contains('collab-dragging')) {
 			return;
 		}
-		const p = o.config.place;
+		const p = o.userPlace();
 		box.style.top = box.style.bottom = box.style.left = box.style.right = '';
 		const h = box.offsetHeight || 46;
-		if (p && (p.side === 'left' || p.side === 'right')) {
-			const max = window.innerHeight - h - (p.side === 'right' ? 70 : 8);
-			box.style.top = Math.max(8, Math.min(parseInt(p.y) || 0, max)) + 'px';
-			// The style sheet places it at the bottom left: both are undone here
-			box.style.bottom = 'auto';
-			box.style.left = box.style.right = 'auto';
-			box.style[p.side] = '8px';
+		if (p) {
+			const w = box.offsetWidth || 120;
+			const limit = o.topLimit();
+			// Always on screen, whatever the size of the window; never under the top menu of Dolibarr
+			const x = Math.max(0, Math.min(p.x, window.innerWidth - w - 4));
+			const y = p.v === 'top' ? Math.max(limit, Math.min(p.y, window.innerHeight - h - 4)) : Math.max(0, Math.min(p.y, window.innerHeight - h - limit));
+			// The style sheet places it at the bottom left: the other edges are undone here
+			box.style.left = p.h === 'left' ? x + 'px' : 'auto';
+			box.style.right = p.h === 'right' ? x + 'px' : 'auto';
+			box.style.top = p.v === 'top' ? y + 'px' : 'auto';
+			box.style.bottom = p.v === 'bottom' ? y + 'px' : 'auto';
 			return;
 		}
-		box.style.left = '8px';
+		box.style.left = MARGIN + 'px';
 		let bottom = 18;
 		const root = document.querySelector('.dolitalk-root');
 		const btn = root ? root.querySelector('.dolitalk-button') : null;
@@ -373,7 +405,61 @@ collabTrack = {};
 		box.style.bottom = bottom + 'px';
 	}
 
-	/** Dragged by its grip: free while moving, then against the nearest side, kept for the user */
+	/** Floating buttons of the other modules (convention data-dol-floating, bubble of DoliTalk): to line up with */
+	o.floatingRects = function () {
+		const box = document.getElementById('collab-user-connected');
+		const out = [];
+		document.querySelectorAll('[data-dol-floating]').forEach(n => {
+			if (box && (n === box || n.contains(box) || box.contains(n))) {
+				return;
+			}
+			const btn = n.querySelector('.dolitalk-button') || n;
+			const r = btn.getBoundingClientRect();
+			if (r.width > 0 && r.width <= 160 && r.height <= 160) {
+				out.push(r);
+			}
+		});
+		return out;
+	}
+
+	/** Corner and distances of a position: nearest corner, lined up with the floating buttons nearby, else stuck to a near edge */
+	o.placeFrom = function (r) {
+		const v = r.top + r.height / 2 < window.innerHeight / 2 ? 'top' : 'bottom';
+		const h = r.left + r.width / 2 < window.innerWidth / 2 ? 'left' : 'right';
+		let x = Math.round(h === 'left' ? r.left : window.innerWidth - r.right);
+		let y = Math.round(v === 'top' ? r.top : window.innerHeight - r.bottom);
+		let alignedX = false;
+		o.floatingRects().forEach(f => {
+			const fx = Math.round(h === 'left' ? f.left : window.innerWidth - f.right);
+			if (!alignedX && Math.abs(fx - x) <= ALIGN) {
+				x = fx;
+				alignedX = true;
+			}
+		});
+		if (!alignedX) {
+			x = x < MARGIN + SNAP ? MARGIN : x;
+		}
+		const edge = v === 'top' ? Math.max(MARGIN, o.topLimit()) : MARGIN;
+		y = y < edge + SNAP ? edge : y;
+		return { v, h, x, y };
+	}
+
+	/** Marker of the corner the block will be anchored to, while it is dragged */
+	o.cornerMark = function (p) {
+		let mark = document.getElementById('collab-corner');
+		if (!mark) {
+			mark = document.createElement('div');
+			mark.id = 'collab-corner';
+			mark.setAttribute('aria-hidden', 'true');
+			document.body.appendChild(mark);
+		}
+		mark.hidden = !p;
+		if (p) {
+			mark.className = 'collab-corner-' + p.v + '-' + p.h;
+		}
+	}
+
+	/** Dragged by its grip: free while moving, then anchored to the nearest corner, kept for the user */
 	o.bindDrag = function (box, grip) {
 		let drag = null;
 		grip.addEventListener('pointerdown', (e) => {
@@ -393,6 +479,7 @@ collabTrack = {};
 			box.style.right = box.style.bottom = 'auto';
 			box.style.left = x + 'px';
 			box.style.top = y + 'px';
+			o.cornerMark(o.placeFrom(box.getBoundingClientRect()));
 		});
 		const drop = () => {
 			if (!drag) {
@@ -400,8 +487,8 @@ collabTrack = {};
 			}
 			drag = null;
 			box.classList.remove('collab-dragging');
-			const r = box.getBoundingClientRect();
-			o.config.place = { side: r.left + r.width / 2 > window.innerWidth / 2 ? 'right' : 'left', y: Math.round(r.top) };
+			o.cornerMark(null);
+			o.config.place = o.placeFrom(box.getBoundingClientRect());
 			o.place();
 			o.callInterface('place', o.config.place, () => {}, () => {});
 		};

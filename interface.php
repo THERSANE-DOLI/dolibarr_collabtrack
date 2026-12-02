@@ -180,11 +180,12 @@ function __placeOfTheBlock($jsonResponse)
 	global $user, $db, $conf;
 
 	require_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
+	require_once __DIR__.'/lib/collabtrack_realtime.lib.php';
 	$data = GETPOST('data', 'array');
-	$side = isset($data['side']) ? (string) $data['side'] : '';
 	$value = '';
-	if (in_array($side, array('left', 'right'), true)) {
-		$value = (string) json_encode(array('side' => $side, 'y' => min(5000, max(0, (int) ($data['y'] ?? 0)))));
+	$place = collabtrackPlace(null, is_array($data) ? $data : array());
+	if ($place !== null) {
+		$value = (string) json_encode($place);
 	}
 	if (dol_set_user_param($db, $conf, $user, array('COLLABTRACK_PLACE' => $value)) < 0) {
 		$jsonResponse->result = 0;
