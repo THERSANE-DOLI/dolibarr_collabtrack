@@ -22,6 +22,10 @@
  * \brief   Collabtrack setup page.
  */
 
+// The version check asked by the browser (TechSane version block): the token of the page stays as it is
+if (isset($_GET['action']) && $_GET['action'] === 'versioncheck' && !defined('NOTOKENRENEWAL')) {
+	define('NOTOKENRENEWAL', 1);
+}
 // Load Dolibarr environment
 $res = 0;
 // Try main.inc.php into web root known defined into CONTEXT_DOCUMENT_ROOT (not always defined)
@@ -57,6 +61,8 @@ if (!$res) {
 // Libraries
 require_once DOL_DOCUMENT_ROOT."/core/lib/admin.lib.php";
 require_once '../lib/collabtrack.lib.php';
+require_once __DIR__.'/../class/collabtrackversioninfo.class.php';
+require_once __DIR__.'/../core/modules/modCollabtrack.class.php';
 //require_once "../class/myclass.class.php";
 
 /**
@@ -92,6 +98,11 @@ if (!$user->admin) {
 	accessforbidden();
 }
 
+
+if ($action == 'versioncheck') {
+	CollabtrackVersionInfo::ajax($db, $langs, (new modCollabtrack($db))->version);
+	exit;
+}
 
 // Set this to 1 to use the factory to manage constants. Warning, the generated module will be compatible with version v15+ only
 $useFormSetup = 1;
@@ -334,6 +345,8 @@ print load_fiche_titre($langs->trans($title), $linkback, 'title_setup');
 // Configuration header
 $head = collabtrackAdminPrepareHead();
 print dol_get_fiche_head($head, 'settings', $langs->trans($title), -1, "collabtrack@collabtrack");
+
+print CollabtrackVersionInfo::blockHtml($db, $langs, 'Collab Track', (new modCollabtrack($db))->version, $_SERVER['PHP_SELF'].'?action=versioncheck&token='.newToken());
 
 // Setup page goes here
 echo '<span class="opacitymedium">'.$langs->trans("CollabtrackSetupPage").'</span><br><br>';

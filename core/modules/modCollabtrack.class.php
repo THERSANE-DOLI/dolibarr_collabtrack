@@ -74,9 +74,11 @@ class modCollabtrack extends DolibarrModules
 		$this->editor_squarred_logo = 'thersane.png@collabtrack';					// Must be image filename into the module/img directory followed with @modulename. Example: 'myimage.png@collabtrack'
 
 		// Possible values for version are: 'development', 'experimental', 'dolibarr', 'dolibarr_deprecated', 'experimental_deprecated' or a version string like 'x.y.z'
-		$this->version = '1.3.1';
+		$this->version = '1.4.0';
 		// Url to the file with your last numberversion of this module
-		$this->url_last_version = 'http://s.thersane.fr/module-version/'. strtolower($this->name) .'_'.$this->numero.'.txt';
+		// Last version published (Setup > Modules > Check the last version): techsane.fr answers the version of the
+		// latest GitHub release as plain text, kept 10 minutes there
+		$this->url_last_version = 'https://techsane.fr/api/download.php?module=collabtrack&version';
 
 		// Key used in llx_const table to save module status enabled/disabled (where COLLABTRACK is value of property name of module in uppercase)
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);

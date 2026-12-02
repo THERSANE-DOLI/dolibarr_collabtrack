@@ -19,7 +19,6 @@
 # Other
 *.back
 /.editorconfig
-/.gitattributes
 
 # Analysis documents
 /analyses

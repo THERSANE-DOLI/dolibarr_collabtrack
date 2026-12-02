@@ -18,3 +18,16 @@ CollabtrackSince = da %s
 CollabtrackUnread = le ha scritto un messaggio non letto
 CollabtrackWriteTo = Clic per scrivere
 CollabtrackMove = Spostare (doppio clic: rimettere al suo posto)
+
+# Version block of the setup page (same keys in every module of TechSane)
+TechSaneVersionChecking = Ricerca dell'ultima versione...
+TechSaneVersionUpToDate = Aggiornato
+TechSaneVersionAvailable = Versione %s disponibile
+TechSaneVersionWhatsNew = Novità
+TechSaneVersionDownload = Scarica lo zip
+TechSaneVersionAhead = Versione di sviluppo, ultima pubblicata: %s
+TechSaneVersionUnknown = Ultima versione sconosciuta (sito irraggiungibile)
+TechSaneVersionNone = Ancora nessuna versione pubblicata
+TechSaneVersionModulePage = Pagina del modulo
+TechSaneVersionReleases = Tutte le versioni (GitHub)
+TechSaneVersionBy = Un modulo di %s, il servizio informatico di THERSANE

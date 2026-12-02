@@ -1,5 +1,10 @@
 # CHANGELOG MODULE COLLABTRACK FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 1.4
+
+- NEW : versions published on GitHub (zip of each one), version block in the setup - 1.4.0
+  - the setup tells whether a newer version is published, with the page of the module and the releases
+
 ## 1.3
 
 - FIX : Block of the people present anchored to the nearest corner, like the bubble of DoliTalk - 1.3.1
